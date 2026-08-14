@@ -3,9 +3,20 @@
 Firmware for a classic ATmega328P Arduino Nano with:
 
 - 1-inch 128x64 SSD1306 I2C OLED
-- Momentary pushbutton that toggles the LED on/off
-- 10k potentiometer that adjusts LED PWM brightness
-- Live ON/OFF and brightness display
+- Momentary pushbutton that cycles through OFF, SOLID, BLINK, and PULSE tests
+- 10k potentiometer that adjusts each test's peak PWM brightness
+- Live test mode, peak brightness percentage, and instantaneous output display
+
+## Using the tester
+
+Turn the potentiometer fully down before connecting a strand. Press the button
+to advance through `OFF -> SOLID -> BLINK -> PULSE -> OFF`. The brightness shown
+at the upper-right is the peak output selected by the potentiometer. The bar
+shows the instantaneous output, so it moves during BLINK and PULSE tests.
+
+BLINK uses a 1-second cycle with a 50% duty cycle. PULSE fades up and down over
+2 seconds. Pattern timing is non-blocking, so the button and display remain
+responsive.
 
 ## Wiring
 
@@ -67,6 +78,12 @@ Install PlatformIO, connect the Nano by USB, and run:
 ```sh
 make ports
 make flash PORT=/dev/cu.usbserial-XXXX
+```
+
+Run the host-side pattern checks with:
+
+```sh
+make test
 ```
 
 If the upload reports an `avrdude`/`stk500` synchronization failure, try the
