@@ -7,7 +7,7 @@ remain inside that device directory.
 | Device | Project directory |
 |---|---|
 | Arduino Nano ATmega328P | [`arduino-nano/`](arduino-nano/) |
-| LOLIN S2 Mini v1.0.0 | [`lolin-s2-mini/`](lolin-s2-mini/) |
+| LOLIN S2 Mini v1.0.0 (CircuitPython) | [`lolin-s2-mini/`](lolin-s2-mini/) |
 | WT32-SC01 | [`wt32-sc01/`](wt32-sc01/) |
 
 ```sh
@@ -17,7 +17,7 @@ make build
 
 cd ../lolin-s2-mini
 make test
-make build
+make setup
 
 cd ../wt32-sc01
 make test

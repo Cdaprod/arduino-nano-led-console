@@ -1,13 +1,33 @@
-# LOLIN S2 Mini v1.0.0 LED Strand Console
+# LOLIN S2 Mini V1.0.0 CircuitPython LED Console
 
-Self-contained firmware for a LOLIN S2 Mini v1.0.0 with a 128x64 SSD1306
-I2C OLED, pushbutton, potentiometer, and MOSFET-driven analog LED strand.
+Self-contained CircuitPython 10.2.1 firmware for the LOLIN S2 Mini V1.0.0,
+128x64 SSD1306 OLED, pushbutton, potentiometer, and MOSFET-driven LED strand.
 
-## Controls
+## Install CircuitPython
 
-Press the button to cycle `OFF -> SOLID -> BLINK -> PULSE -> OFF`. The
-potentiometer sets peak PWM brightness. The OLED shows the active mode and peak
-percentage; its bar follows the instantaneous BLINK or PULSE output.
+Connect a USB-C data cable. Hold the `0` button, tap `RST`, then release `0` to
+enter the ESP32-S2 ROM bootloader. On macOS, run:
+
+```sh
+cd lolin-s2-mini
+make setup
+make ports
+make flash PORT=/dev/cu.usbmodemXXXX
+```
+
+Press `RST` after flashing. A `CIRCUITPY` drive should mount. Install the OLED
+libraries and copy the application with:
+
+```sh
+make deploy
+```
+
+Override the mount when needed, for example `make deploy MOUNT=/media/$USER/CIRCUITPY`.
+The firmware automatically runs `code.py` after it is copied.
+
+The `.bin` is downloaded directly from the official CircuitPython LOLIN S2 Mini
+release path and written at offset `0x0`. The firmware version can be overridden
+with `make setup CP_VERSION=<version>`.
 
 ## Wiring
 
@@ -19,21 +39,20 @@ percentage; its bar follows the instantaneous BLINK or PULSE output.
 | Potentiometer wiper | IO4 |
 | MOSFET gate signal | IO9 |
 
-Connect the potentiometer outside terminals to `3V3` and `GND`. Connect a
-logic-level N-channel MOSFET gate through 100 ohms to IO9, add a 10k gate-to-GND
-pulldown, and join the strand supply ground to board ground. Do not power a
-strand from an ESP32-S2 GPIO. The configured OLED address is `0x3C`.
+Connect the potentiometer outside terminals to `3V3` and `GND`. Use a
+logic-level N-channel MOSFET, a 100-ohm series gate resistor, and a 10k
+gate-to-GND pulldown for the strand. Join the external supply and board grounds.
+Do not power an LED strand from an ESP32-S2 GPIO.
 
-## Build, test, and flash
+Press the button to cycle `OFF -> SOLID -> BLINK -> PULSE -> OFF`; the
+potentiometer sets peak output. The OLED reports mode, peak level, and live
+output. Some V1.0.0 boards have GPIO12 and GPIO13 reversed on the silkscreen;
+this project does not use those pins.
 
-Run all commands from this directory:
+## Test
+
+Run the host-side waveform checks without connected hardware:
 
 ```sh
-cd lolin-s2-mini
 make test
-make build
-make flash PORT=/dev/cu.usbmodem-XXXX
 ```
-
-Use `make ports` to find the serial port. Hold `0`, tap `RST`, and release `0`
-if the board must be placed into its ROM bootloader before flashing.

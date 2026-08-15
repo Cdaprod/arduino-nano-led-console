@@ -1,5 +1,7 @@
 #include <Arduino.h>
+#include <ESPUI.h>
 #include <TFT_eSPI.h>
+#include <WiFi.h>
 
 #include "test_patterns.h"
 
@@ -13,6 +15,7 @@ constexpr uint8_t kDisplayBacklight = 23;
 namespace Timing {
 constexpr uint16_t kDebounceMs = 35;
 constexpr uint16_t kDisplayPeriodMs = 80;
+constexpr uint16_t kWebStatusPeriodMs = 250;
 }  // namespace Timing
 
 namespace Colors {
@@ -34,6 +37,45 @@ uint32_t patternStartedMs = 0;
 uint16_t filteredPot = 0;
 uint8_t pwmValue = 0;
 uint8_t outputValue = 0;
+bool useWebLevel = false;
+uint8_t webPeakValue = 128;
+uint16_t modeControl = 0;
+uint16_t peakControl = 0;
+uint16_t sourceControl = 0;
+uint16_t statusControl = 0;
+uint32_t lastWebStatusMs = 0;
+
+TestPattern patternFromName(const String& name) {
+  if (name == "SOLID") return TestPattern::kSolid;
+  if (name == "BLINK") return TestPattern::kBlink;
+  if (name == "PULSE") return TestPattern::kPulse;
+  return TestPattern::kOff;
+}
+
+void selectPattern(TestPattern pattern, uint32_t now) {
+  activePattern = pattern;
+  patternStartedMs = now;
+  Serial.print(F("Test pattern: "));
+  Serial.println(patternName(activePattern));
+}
+
+void modeCallback(Control* sender, int type) {
+  if (type == S_VALUE) {
+    selectPattern(patternFromName(sender->value), millis());
+  }
+}
+
+void peakCallback(Control* sender, int type) {
+  if (type == S_VALUE) {
+    webPeakValue = static_cast<uint8_t>(constrain(sender->value.toInt(), 0, 255));
+  }
+}
+
+void sourceCallback(Control* sender, int type) {
+  if (type == S_VALUE) {
+    useWebLevel = sender->value.toInt() != 0;
+  }
+}
 
 void updateButton(uint32_t now) {
   const bool reading = digitalRead(Pins::kButton);
@@ -50,17 +92,17 @@ void updateButton(uint32_t now) {
 
   stableButtonState = reading;
   if (stableButtonState == LOW) {
-    activePattern = nextPattern(activePattern);
-    patternStartedMs = now;
-    Serial.print(F("Test pattern: "));
-    Serial.println(patternName(activePattern));
+    selectPattern(nextPattern(activePattern), now);
+    ESPUI.updateSelect(modeControl, patternName(activePattern));
   }
 }
 
 void updateOutput(uint32_t now) {
   const uint16_t rawPot = analogRead(Pins::kPotentiometer);
   filteredPot = static_cast<uint16_t>((filteredPot * 3UL + rawPot) / 4UL);
-  pwmValue = static_cast<uint8_t>(map(filteredPot, 0, 1023, 0, 255));
+  const uint8_t physicalLevel =
+      static_cast<uint8_t>(map(filteredPot, 0, 1023, 0, 255));
+  pwmValue = useWebLevel ? webPeakValue : physicalLevel;
   outputValue = patternOutput(activePattern, pwmValue, now - patternStartedMs);
   analogWrite(Pins::kLedPwm, outputValue);
 }
@@ -77,7 +119,47 @@ void drawStaticDisplay() {
   display.drawString("PEAK LEVEL", 360, 92, 2);
   display.drawString("BTN: MODE", 100, 285, 2);
   display.drawString("POT: LEVEL", 380, 285, 2);
+  display.drawString("WiFi: WT32-SC01-Tester", 240, 305, 2);
   display.drawRect(30, 220, 420, 36, Colors::kMuted);
+}
+
+void setupWebUi() {
+  WiFi.mode(WIFI_AP);
+  WiFi.softAP("WT32-SC01-Tester");
+
+  const uint16_t tab = ESPUI.addControl(Tab, "", "Strand Tester");
+  modeControl =
+      ESPUI.addControl(Select, "Test mode", "OFF", Peterriver, tab, modeCallback);
+  ESPUI.addControl(Option, "Off", "OFF", None, modeControl);
+  ESPUI.addControl(Option, "Solid", "SOLID", None, modeControl);
+  ESPUI.addControl(Option, "Blink", "BLINK", None, modeControl);
+  ESPUI.addControl(Option, "Pulse", "PULSE", None, modeControl);
+
+  sourceControl = ESPUI.addControl(Switcher, "Use web level", "0", Sunflower,
+                                   tab, sourceCallback);
+  peakControl =
+      ESPUI.addControl(Slider, "Peak PWM", "128", Emerald, tab, peakCallback);
+  ESPUI.addControl(Min, "", "0", None, peakControl);
+  ESPUI.addControl(Max, "", "255", None, peakControl);
+  statusControl = ESPUI.addControl(Label, "Live output", "OFF | peak 0% | out 0%",
+                                   Wetasphalt, tab);
+  ESPUI.begin("WT32-SC01 LED Tester");
+
+  Serial.print(F("ESPUI access point: http://"));
+  Serial.println(WiFi.softAPIP());
+}
+
+void updateWebStatus(uint32_t now) {
+  if ((now - lastWebStatusMs) < Timing::kWebStatusPeriodMs) return;
+  lastWebStatusMs = now;
+  String status(patternName(activePattern));
+  status += F(" | peak ");
+  status += map(pwmValue, 0, 255, 0, 100);
+  status += F("% | out ");
+  status += map(outputValue, 0, 255, 0, 100);
+  status += F("% | source ");
+  status += useWebLevel ? F("web") : F("potentiometer");
+  ESPUI.updateLabel(statusControl, status);
 }
 
 void drawDisplay() {
@@ -114,6 +196,7 @@ void setup() {
   filteredPot = analogRead(Pins::kPotentiometer);
   drawStaticDisplay();
   drawDisplay();
+  setupWebUi();
 
   Serial.println(F("WT32-SC01 LED strand tester ready"));
   Serial.println(F("Button cycles OFF/SOLID/BLINK/PULSE; pot sets peak level"));
@@ -124,6 +207,7 @@ void loop() {
   const uint32_t now = millis();
   updateButton(now);
   updateOutput(now);
+  updateWebStatus(now);
 
   if ((now - lastDisplayMs) >= Timing::kDisplayPeriodMs) {
     lastDisplayMs = now;
