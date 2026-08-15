@@ -4,7 +4,7 @@ PORT ?=
 
 .DEFAULT_GOAL := help
 
-.PHONY: help ports clean build upload flash monitor
+.PHONY: help ports clean build test upload flash monitor
 
 help:
 	@echo "Arduino Nano LED Console"
@@ -12,6 +12,7 @@ help:
 	@echo "  make ports                         List serial devices"
 	@echo "  make build                         Compile firmware"
 	@echo "  make clean                         Remove build artifacts"
+	@echo "  make test                          Run host-side pattern tests"
 	@echo "  make upload                        Upload existing/current build"
 	@echo "  make flash                         Clean, build, and upload"
 	@echo "  make monitor                       Open serial monitor"
@@ -28,6 +29,11 @@ clean:
 
 build:
 	$(PIO) run -e $(ENV)
+
+test:
+	@mkdir -p .pio/test
+	$(CXX) -std=c++11 -Wall -Wextra -Werror test/test_patterns.cpp -o .pio/test/test_patterns
+	.pio/test/test_patterns
 
 upload:
 	$(PIO) run -e $(ENV) --target upload $(if $(PORT),--upload-port $(PORT),)

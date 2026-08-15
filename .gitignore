@@ -1,0 +1,4 @@
+.pio/
+__pycache__/
+lolin-s2-mini/.venv/
+lolin-s2-mini/circuitpython-lolin-s2-mini-*.bin
